@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kjarr — Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FAF7F0;
+    --paper-tint: #F2EDDF;
+    --paper-deeper: #E8E0CD;
+    --ink: #2A2620;
+    --ink-soft: #4A4338;
+    --ink-faded: #7A6F5F;
+    --rule: #C9C0AB;
+    --rule-soft: #DDD5C0;
+    --copper: #B85A2C;
+    --copper-soft: #D49474;
+    --moss: #4A6850;
+    --moss-soft: #88A088;
+    --slate: #3F5A6B;
+    --warning: #9C6A1F;
+  }
+  * { box-sizing: border-box; }
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Newsreader', Georgia, serif;
+    font-feature-settings: 'kern', 'liga', 'onum';
+    font-variant-numeric: oldstyle-nums;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { margin: 0; padding: 0; font-size: 17px; line-height: 1.55; font-weight: 380; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 5rem 4rem 8rem; }
+  h1, h2, h3, h4 { font-family: 'Newsreader', Georgia, serif; font-weight: 500; color: var(--ink); letter-spacing: -0.005em; }
+  h1 { font-size: 4.5rem; line-height: 1.0; margin: 0 0 0.5rem 0; font-weight: 400; letter-spacing: -0.02em; font-style: italic; }
+  h2 { font-size: 2.4rem; line-height: 1.1; margin: 6rem 0 1.5rem 0; font-weight: 400; border-top: 0.5px solid var(--rule); padding-top: 2.5rem; letter-spacing: -0.01em; }
+  h3 { font-size: 1.5rem; line-height: 1.2; margin: 3rem 0 0.75rem 0; font-weight: 500; }
+  h4 { line-height: 1.3; margin: 1.5rem 0 0.5rem 0; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.78rem; color: var(--ink-soft); }
+  p { margin: 0 0 1.1rem 0; max-width: 38em; }
+  p.lede { font-size: 1.3rem; line-height: 1.4; color: var(--ink-soft); font-weight: 380; max-width: 32em; margin-bottom: 2rem; font-style: italic; }
+  em { font-style: italic; }
+  strong { font-weight: 600; color: var(--ink); }
+  code, pre { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.86em; font-feature-settings: 'kern', 'liga' 0; }
+  code { color: var(--ink); background: var(--paper-tint); padding: 0.1em 0.35em; border-radius: 2px; }
+  hr { border: none; border-top: 0.5px solid var(--rule); margin: 4rem 0; }
+  a { color: var(--copper); text-decoration: none; border-bottom: 0.5px solid var(--copper-soft); }
+  a:hover { border-bottom-color: var(--copper); }
+  header.title { margin-bottom: 4rem; }
+  .meta { display: flex; gap: 2.5rem; margin-top: 1.5rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faded); }
+  .meta span strong { color: var(--ink); font-weight: 500; }
+  .pronunciation { font-size: 0.95rem; color: var(--ink-faded); font-style: italic; margin-top: 0.25rem; }
+  .pronunciation code { background: none; padding: 0; color: var(--ink-soft); font-style: normal; }
+  figure.diagram { margin: 3rem 0; max-width: none; }
+  figure.diagram svg { display: block; width: 100%; height: auto; max-width: 1100px; margin: 0 auto; }
+  figcaption { font-size: 0.8rem; color: var(--ink-faded); font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; text-align: center; margin-top: 1rem; }
+  .component-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; background: var(--rule); border: 0.5px solid var(--rule); margin: 2.5rem 0; }
+  .component-card { background: var(--paper); padding: 1.75rem 2rem 1.5rem; }
+  .component-card .name { font-family: 'IBM Plex Mono', monospace; font-size: 1.15rem; font-weight: 500; color: var(--ink); margin: 0 0 0.15rem 0; letter-spacing: -0.01em; }
+  .component-card .type { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-faded); margin-bottom: 1rem; }
+  .component-card .type.coordinator { color: var(--moss); }
+  .component-card .type.observer    { color: var(--slate); }
+  .component-card .type.operator    { color: var(--copper); }
+  .component-card .type.service     { color: var(--ink-soft); }
+  .component-card .type.substrate   { color: var(--warning); }
+  .component-card .desc { font-size: 0.95rem; color: var(--ink); line-height: 1.5; margin: 0 0 1rem 0; max-width: none; }
+  .component-card dl { margin: 0; padding-top: 0.75rem; border-top: 0.5px solid var(--rule-soft); font-size: 0.78rem; line-height: 1.5; }
+  .component-card dl > div { display: grid; grid-template-columns: 8em 1fr; gap: 0.75rem; margin-bottom: 0.4rem; }
+  .component-card dt { font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-faded); font-size: 0.7rem; line-height: 1.85; }
+  .component-card dd { margin: 0; color: var(--ink-soft); font-size: 0.85rem; }
+  table.notify { width: 100%; border-collapse: collapse; margin: 2rem 0 1rem 0; font-size: 0.92rem; }
+  table.notify caption { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faded); text-align: left; margin-bottom: 1rem; }
+  table.notify th, table.notify td { text-align: left; padding: 0.7rem 1rem 0.7rem 0; border-bottom: 0.5px solid var(--rule-soft); vertical-align: top; }
+  table.notify th { font-weight: 500; color: var(--ink); border-bottom: 0.5px solid var(--ink); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.07em; }
+  table.notify td:nth-child(1) { font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; color: var(--copper); }
+  table.notify td .urgency { display: inline-block; padding: 0.15rem 0.5rem; border: 0.5px solid; border-radius: 2px; font-size: 0.7rem; font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+  table.notify td .urgency.fyi { color: var(--moss); border-color: var(--moss-soft); }
+  table.notify td .urgency.attention { color: var(--copper); border-color: var(--copper-soft); }
+  table.notify td .urgency.urgent { color: var(--warning); border-color: var(--warning); background: rgba(156, 106, 31, 0.05); }
+  .intro-grid { display: grid; grid-template-columns: 13em 1fr; gap: 3rem; align-items: start; margin: 2rem 0; }
+  .intro-grid .label { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faded); padding-top: 0.4rem; line-height: 1.6; }
+  .intro-grid p:last-child { margin-bottom: 0; }
+  footer.colophon { margin-top: 8rem; padding-top: 3rem; border-top: 0.5px solid var(--rule); font-family: 'IBM Plex Mono', monospace; font-size: 0.74rem; color: var(--ink-faded); text-transform: uppercase; letter-spacing: 0.08em; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2rem; }
+  @media print { .page { padding: 1rem; } h2 { page-break-before: auto; break-before: avoid; } figure.diagram { page-break-inside: avoid; break-inside: avoid; } }
+  @media (max-width: 720px) {
+    .page { padding: 2rem 1.25rem 4rem; }
+    h1 { font-size: 2.8rem; }
+    h2 { font-size: 1.7rem; margin-top: 3.5rem; }
+    .component-grid { grid-template-columns: 1fr; }
+    .intro-grid { grid-template-columns: 1fr; gap: 0.5rem; }
+    .meta { flex-direction: column; gap: 0.4rem; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="title">
+  <h1>Kjarr</h1>
+  <div class="pronunciation"><code>kyarr</code> · Old Norse, <em>thicket</em> · a distributed agent system for production operations</div>
+  <div class="meta">
+    <span><strong>Document</strong>&nbsp;Architecture overview</span>
+    <span><strong>Status</strong>&nbsp;Design complete · pre-implementation</span>
+    <span><strong>Audience</strong>&nbsp;Engineering, Security, SRE</span>
+  </div>
+</header>
+
+<p class="lede">A network of small, capability-bounded agents distributed across production infrastructure, coordinating through an encrypted peer-to-peer mesh, with cognition mediated by an audited proxy. The thicket as substrate.</p>
+
+<p>Kjarr is built around a simple thesis: agents in production should be jailed by default, communicate only through audited channels, and act only within signed capability manifests. Where existing agent orchestration assumes a developer's laptop and trusts the agents that run there, Kjarr inverts the posture — every agent is treated as potentially compromised at all times, every action is authorized by a manifest signed at provisioning, and every cognition request flows through a single chokepoint that enforces budgets, validates capabilities, and writes the audit log.</p>
+
+<p>The system has eight components, divided into <em>coordinators</em> (the Architect), <em>observers</em> (mon), <em>operators</em> (pg-prod, with siblings to follow), <em>services</em> (Refinery, Notification Service, Proxy, Witness), and a <em>substrate</em> (the harness, which every agent runs inside). Each is documented below with its capability profile, role, and trust posture.</p>
+
+<h2>The system</h2>
+
+<div class="intro-grid">
+  <div class="label">Substrate &amp; control flow</div>
+  <div>
+    <p>Three planes run in parallel. The <em>data plane</em> is the p2panda mesh — encrypted peer-to-peer, append-log, decentralized authentication, every event signed by its publishing agent. The <em>cognition plane</em> is the proxy — every model request from every agent, validated against the agent's manifest, audited, budget-enforced. The <em>integrity plane</em> is the Witness — observing health events, cross-checking manifest hashes, issuing quarantine commands when something is wrong.</p>
+    <p>Domain agents (<code>pg-prod</code>, <code>mon</code>) sit as sidecars next to the infrastructure they manage. They speak only through the mesh and reason only through the proxy. The Architect coordinates from the mesh; the Refinery serializes mutations; the Notification Service translates mesh events to a configurable set of human-facing channels — in the reference deployment, Zulip for the running team narrative, Matrix for incident commentary, ActivityPub for casual broadcast, and Signal as the team's existing paging mechanism (which Kjarr cannot write to). Humans never interact with agents directly — they read the channels, they receive pages through the team's own pipeline, they approve through the dashboard.</p>
+  </div>
+</div>
+
+<figure class="diagram">
+<svg viewBox="0 0 1100 880" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="overview-title">
+<title id="overview-title">Kjarr system overview</title>
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#2A2620"/>
+  </marker>
+  <marker id="arr-copper" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#B85A2C"/>
+  </marker>
+  <pattern id="weave" width="6" height="6" patternUnits="userSpaceOnUse">
+    <rect width="6" height="6" fill="#F2EDDF"/>
+    <line x1="0" y1="0" x2="6" y2="6" stroke="#E8E0CD" stroke-width="0.5"/>
+  </pattern>
+</defs>
+<style>
+  .lbl-box { font-family: 'IBM Plex Mono', monospace; font-size: 13px; fill: #2A2620; font-weight: 500; }
+  .lbl-sub { font-family: 'Newsreader', serif; font-size: 11.5px; fill: #4A4338; font-style: italic; }
+  .lbl-tag { font-family: 'IBM Plex Mono', monospace; font-size: 9px; fill: #7A6F5F; letter-spacing: 0.5px; text-transform: uppercase; }
+  .lbl-zone { font-family: 'Newsreader', serif; font-size: 11px; fill: #7A6F5F; font-style: italic; letter-spacing: 1px; text-transform: uppercase; }
+  .lbl-flow { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; fill: #4A4338; }
+  .lbl-zone-large { font-family: 'Newsreader', serif; font-size: 14px; fill: #4A6850; font-style: italic; letter-spacing: 0.5px; }
+  .box { fill: #FAF7F0; stroke: #2A2620; stroke-width: 0.6; }
+  .box-substrate { fill: url(#weave); stroke: #4A6850; stroke-width: 0.8; }
+  .box-cognition { fill: #FAF7F0; stroke: #B85A2C; stroke-width: 0.8; }
+  .box-external { fill: #F2EDDF; stroke: #4A4338; stroke-width: 0.5; stroke-dasharray: 3 2; }
+  .conn { stroke: #2A2620; stroke-width: 0.6; fill: none; }
+  .conn-cognition { stroke: #B85A2C; stroke-width: 0.6; fill: none; stroke-dasharray: 4 2; }
+  .conn-soft { stroke: #7A6F5F; stroke-width: 0.5; fill: none; stroke-dasharray: 2 2; }
+  .zone-frame { fill: none; stroke: #C9C0AB; stroke-width: 0.5; stroke-dasharray: 2 3; }
+</style>
+
+<!-- Production infra zone -->
+<rect x="40" y="30" width="1020" height="120" class="zone-frame"/>
+<text x="60" y="50" class="lbl-zone">Production infrastructure · external to Kjarr</text>
+<rect x="80" y="70" width="160" height="60" class="box-external"/>
+<text x="160" y="95" class="lbl-box" text-anchor="middle">Postgres</text>
+<text x="160" y="113" class="lbl-sub" text-anchor="middle">Aurora cluster</text>
+<rect x="270" y="70" width="160" height="60" class="box-external"/>
+<text x="350" y="95" class="lbl-box" text-anchor="middle">Prometheus</text>
+<text x="350" y="113" class="lbl-sub" text-anchor="middle">+ AlertManager + Grafana</text>
+<rect x="460" y="70" width="160" height="60" class="box-external"/>
+<text x="540" y="95" class="lbl-box" text-anchor="middle">Application services</text>
+<text x="540" y="113" class="lbl-sub" text-anchor="middle">EKS, Go services, etc.</text>
+<rect x="650" y="65" width="190" height="78" fill="none" stroke="#7A6F5F" stroke-width="0.4" stroke-dasharray="2 3"/>
+<text x="660" y="76" class="lbl-tag" fill="#4A4338">EXTERNAL CHANNELS</text>
+<rect x="660" y="83" width="85" height="25" class="box-external"/>
+<text x="702" y="100" class="lbl-box" text-anchor="middle">Zulip</text>
+<rect x="750" y="83" width="85" height="25" class="box-external"/>
+<text x="792" y="100" class="lbl-box" text-anchor="middle">Matrix</text>
+<rect x="660" y="113" width="85" height="25" class="box-external"/>
+<text x="702" y="130" class="lbl-box" text-anchor="middle">Signal</text>
+<rect x="750" y="113" width="85" height="25" class="box-external"/>
+<text x="792" y="130" class="lbl-box" text-anchor="middle">Mastodon</text>
+<rect x="870" y="78" width="100" height="55" class="box-external"/>
+<text x="920" y="100" class="lbl-box" text-anchor="middle">On-call</text>
+<text x="920" y="118" class="lbl-sub" text-anchor="middle">engineer</text>
+
+<!-- Sidecar layer -->
+<rect x="40" y="180" width="1020" height="100" class="zone-frame"/>
+<text x="60" y="200" class="lbl-zone">Sidecar layer · agents next to the things they manage</text>
+<rect x="80" y="220" width="160" height="50" class="box"/>
+<text x="160" y="240" class="lbl-box" text-anchor="middle">pg-prod</text>
+<text x="160" y="258" class="lbl-tag" text-anchor="middle">OPERATOR · POSTGRES</text>
+<rect x="270" y="220" width="160" height="50" class="box"/>
+<text x="350" y="240" class="lbl-box" text-anchor="middle">mon</text>
+<text x="350" y="258" class="lbl-tag" text-anchor="middle">OBSERVER · METRICS</text>
+<rect x="460" y="220" width="160" height="50" class="box"/>
+<text x="540" y="240" class="lbl-box" text-anchor="middle" font-style="italic" fill="#7A6F5F">future agents</text>
+<text x="540" y="258" class="lbl-tag" text-anchor="middle">REDIS · K8S · TF-STATE</text>
+<rect x="700" y="220" width="220" height="50" class="box"/>
+<text x="810" y="240" class="lbl-box" text-anchor="middle">Notification service</text>
+<text x="810" y="258" class="lbl-tag" text-anchor="middle">TEMPLATE-DRIVEN · NO LLM</text>
+
+<line x1="160" y1="130" x2="160" y2="220" class="conn-soft"/>
+<line x1="350" y1="130" x2="350" y2="220" class="conn-soft"/>
+<line x1="540" y1="130" x2="540" y2="220" class="conn-soft"/>
+<line x1="745" y1="220" x2="745" y2="143" class="conn" marker-end="url(#arr)"/>
+<line x1="840" y1="100" x2="870" y2="100" class="conn" marker-end="url(#arr)"/>
+<line x1="840" y1="125" x2="870" y2="115" class="conn" marker-end="url(#arr)"/>
+
+<!-- Mesh substrate -->
+<rect x="40" y="320" width="1020" height="80" class="box-substrate"/>
+<text x="550" y="349" class="lbl-zone-large" text-anchor="middle">p2panda mesh · encrypted control plane</text>
+<text x="550" y="370" class="lbl-sub" text-anchor="middle">append-log events · group access control · offline-tolerant · signed by publisher</text>
+<text x="60" y="392" class="lbl-tag">DATA PLANE</text>
+
+<line x1="160" y1="270" x2="160" y2="320" class="conn" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<line x1="350" y1="270" x2="350" y2="320" class="conn" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<line x1="540" y1="270" x2="540" y2="320" class="conn" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<line x1="810" y1="270" x2="810" y2="320" class="conn" marker-end="url(#arr)"/>
+
+<!-- Coordinators -->
+<rect x="40" y="440" width="1020" height="100" class="zone-frame"/>
+<text x="60" y="460" class="lbl-zone">Coordinators · running on the mesh</text>
+<rect x="80" y="480" width="160" height="50" class="box"/>
+<text x="160" y="500" class="lbl-box" text-anchor="middle">Architect</text>
+<text x="160" y="518" class="lbl-tag" text-anchor="middle">FEDERATED · SIGNS MANIFESTS</text>
+<rect x="270" y="480" width="160" height="50" class="box"/>
+<text x="350" y="500" class="lbl-box" text-anchor="middle">Refinery</text>
+<text x="350" y="518" class="lbl-tag" text-anchor="middle">LEASE SERVICE · NO LLM</text>
+<rect x="460" y="480" width="160" height="50" class="box"/>
+<text x="540" y="500" class="lbl-box" text-anchor="middle">Witness</text>
+<text x="540" y="518" class="lbl-tag" text-anchor="middle">INTEGRITY · NO LLM</text>
+
+<line x1="160" y1="480" x2="160" y2="400" class="conn" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<line x1="350" y1="480" x2="350" y2="400" class="conn" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<line x1="540" y1="480" x2="540" y2="400" class="conn" marker-end="url(#arr)" marker-start="url(#arr)"/>
+
+<!-- Cognition plane -->
+<rect x="40" y="580" width="1020" height="100" class="zone-frame" stroke="#B85A2C" stroke-opacity="0.4"/>
+<text x="60" y="600" class="lbl-zone" fill="#B85A2C" fill-opacity="0.7">Cognition plane · separate from mesh</text>
+<rect x="320" y="620" width="460" height="50" class="box-cognition"/>
+<text x="550" y="640" class="lbl-box" text-anchor="middle">LLM proxy</text>
+<text x="550" y="658" class="lbl-tag" text-anchor="middle" fill="#B85A2C">AUDIT · CAPABILITY · BUDGETS · MCP ALLOWLIST · KILL SWITCH</text>
+
+<path d="M 160 270 Q 70 270 70 600 Q 70 645 320 645" class="conn-cognition" marker-end="url(#arr-copper)"/>
+<path d="M 350 270 Q 220 270 220 600 Q 220 645 320 645" class="conn-cognition" marker-end="url(#arr-copper)"/>
+<path d="M 160 530 Q 70 540 70 600 Q 70 645 320 645" class="conn-cognition" marker-end="url(#arr-copper)" stroke-opacity="0.7"/>
+<text x="55" y="570" class="lbl-flow" fill="#B85A2C">cognition (every model call)</text>
+
+<!-- Model providers -->
+<rect x="40" y="720" width="1020" height="80" class="zone-frame"/>
+<text x="60" y="740" class="lbl-zone">Model providers · external to Kjarr</text>
+<rect x="320" y="755" width="460" height="35" class="box-external"/>
+<text x="550" y="777" class="lbl-box" text-anchor="middle">Anthropic · OpenAI · others</text>
+<line x1="550" y1="670" x2="550" y2="755" class="conn-cognition" marker-end="url(#arr-copper)"/>
+
+<!-- Annotations -->
+<text x="60" y="305" class="lbl-tag" fill="#4A6850">↑ subscribers and publishers</text>
+<text x="60" y="425" class="lbl-tag" fill="#4A6850">↓ subscribers and publishers</text>
+<text x="990" y="350" class="lbl-flow" text-anchor="end">all events durable</text>
+<text x="990" y="365" class="lbl-flow" text-anchor="end">in append-log</text>
+<text x="60" y="830" class="lbl-tag">SOLID LINES → MESH (encrypted, signed)</text>
+<text x="60" y="848" class="lbl-tag" fill="#B85A2C">DASHED ORANGE → COGNITION (audited proxy)</text>
+<text x="60" y="866" class="lbl-tag">DOTTED → INFRASTRUCTURE (sidecar to thing managed)</text>
+</svg>
+<figcaption>System overview · solid lines indicate mesh traffic · orange dashed lines indicate cognition flow · dotted lines indicate sidecar relationships to managed infrastructure</figcaption>
+</figure>
+
+<p>The substrate is the most important thing in this picture. Every interaction between Kjarr components — work assignments, hypotheses, status reports, capability disputes, quarantine commands — flows through the p2panda mesh as a signed, durable event. The mesh is the source of truth; everything else is a view over it. A new component subscribing to a topic gets a complete history; a restarted component recovers state by replaying. There is no shared mutable state outside the mesh.</p>
+
+<p>The cognition plane is deliberately separate. Mesh events are agent-to-agent communication; model traffic is agent-to-LLM. Routing both through the same channel would conflate two very different trust profiles. The proxy sees every model request, validates against the calling agent's manifest, enforces budgets, writes audit, and can revoke an agent's cognition by setting its kill-switch flag — all without being able to see or interfere with the agents' coordination traffic.</p>
+
+<!-- SECTION: SYSTEM OVERVIEW -->
+
+<h2>The components</h2>
+
+<div class="intro-grid">
+  <div class="label">Eight components, four kinds</div>
+  <div>
+    <p>Each component has a tightly-bounded role and a capability profile that the harness, proxy, and Witness all enforce independently. The pattern is consistent: every agent runs inside the same Rust harness binary; every cognition request goes through the proxy; every health event gets observed by the Witness. Differences between agents come from their manifests and prompts, not from the substrate they run on.</p>
+    <p>The <em>kind</em> field below distinguishes coordinators (orchestration), observers (read-only domain analysis), operators (read plus narrow reversible writes), services (boring, non-LLM, structurally important), and the substrate (the harness itself).</p>
+  </div>
+</div>
+
+<div class="component-grid">
+
+  <div class="component-card">
+    <div class="name">Architect</div>
+    <div class="type coordinator">COORDINATOR · LLM-DRIVEN · FEDERATED</div>
+    <p class="desc">Decomposes intents into convoys, routes work to domain agents, signs capability manifests for task-scoped agents, and is the point of contact between the work graph and humans. Holds the deployment's manifest signing key (via threshold signing in production deployments). Federated for HA — multiple instances share the work graph through the mesh and elect leadership for signing decisions.</p>
+    <dl>
+      <div><dt>Reasoning</dt><dd>Decomposition, routing, approval gating, escalation, closure attestation</dd></div>
+      <div><dt>Authority</dt><dd>Sign manifests · close convoys · publish notifications · revoke kill switches</dd></div>
+      <div><dt>Cannot</dt><dd>Execute against infrastructure · talk to vendor APIs · accumulate persistent preferences</dd></div>
+      <div><dt>Document</dt><dd><code>architect-design.md</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="component-card">
+    <div class="name">pg-prod</div>
+    <div class="type operator">OPERATOR · LLM-DRIVEN · ONE PER DATABASE</div>
+    <p class="desc">Domain expert on a specific Postgres cluster. Reads <code>pg_stat_*</code> and system catalogs, runs <code>EXPLAIN</code> against fingerprinted queries, executes a small fixed set of reversible maintenance operations (ANALYZE, REINDEX CONCURRENTLY, kill query). Forms hypotheses about latency or contention, proposes interventions, executes when approved. The harness owns the database connection — credentials never reach the agent's reasoning loop.</p>
+    <dl>
+      <div><dt>Reasoning</dt><dd>Hypothesis formation, intervention proposal, plan verification, self-watch</dd></div>
+      <div><dt>Authority</dt><dd>ANALYZE · REINDEX CONCURRENTLY · KILL_QUERY · VACUUM ANALYZE — typed args, allowlisted targets</dd></div>
+      <div><dt>Cannot</dt><dd>Read application data · DDL · cross-database queries · raw SQL of any kind</dd></div>
+      <div><dt>Document</dt><dd><code>pg-prod-design.md</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="component-card">
+    <div class="name">mon</div>
+    <div class="type observer">OBSERVER · LLM-DRIVEN · ONE PER PROMETHEUS</div>
+    <p class="desc">Watches the monitoring stack. Runs a brewing-tier query library on top of the team's existing AlertManager rules, looking for trends below page threshold. Most convoys originate here. Hypotheses point at problems and likely root causes; intervention proposals come from operator agents. The only state-mutating capability is creating Grafana annotations under a fixed tag prefix — three writes per convoy, on allowlisted dashboards only.</p>
+    <dl>
+      <div><dt>Reasoning</dt><dd>Self-watch (primary), hypothesis verification, brewing detection, anomaly classification</dd></div>
+      <div><dt>Authority</dt><dd>Prometheus query · AlertManager read · Grafana annotation create (rate-limited, tag-prefixed)</dd></div>
+      <div><dt>Cannot</dt><dd>Modify AlertManager rules · silence alerts · push metrics · access application data</dd></div>
+      <div><dt>Document</dt><dd><code>mon-design.md</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="component-card">
+    <div class="name">Refinery</div>
+    <div class="type service">SERVICE · NO LLM · LEASE MANAGER</div>
+    <p class="desc">Serializes state-mutating operations against shared infrastructure. Domain agents request leases before executing; the Refinery grants or denies based on current holders and FIFO ordering. Lease grants and releases are signed mesh events, durable, fully audited. Stateless from a deployment perspective — restart replays the lease topic to reconstruct current state. Smart-arbiter LLM version deferred to v2.</p>
+    <dl>
+      <div><dt>Reasoning</dt><dd>None — deterministic policy lookup</dd></div>
+      <div><dt>Authority</dt><dd>Grant, deny, expire, revoke leases on declared resources</dd></div>
+      <div><dt>Cannot</dt><dd>Touch any infrastructure · reason about priority · preempt without explicit authority</dd></div>
+      <div><dt>Document</dt><dd><code>refinery-design.md</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="component-card">
+    <div class="name">Notification service</div>
+    <div class="type service">SERVICE · NO LLM · TEMPLATE-DRIVEN</div>
+    <p class="desc">The thin shim between Kjarr's mesh events and the team's human-facing channels. Subscribes to Architect notification topics, renders templates, calls vendor APIs. Templates are signed configuration. No LLM in the path — message text is variable substitution, not generation. Reference deployment uses four open-protocol channels: <strong>Zulip</strong> for running narrative, <strong>Matrix</strong> for incident commentary, <strong>ActivityPub</strong> for casual broadcast, and <strong>Signal</strong> as the team's pager (which Kjarr <em>cannot write to</em>). Each channel has its own narrow capability scope.</p>
+    <dl>
+      <div><dt>Reasoning</dt><dd>None — template substitution from typed payloads</dd></div>
+      <div><dt>Authority</dt><dd>Zulip post (allowlisted streams) · Matrix message (allowlisted rooms) · ActivityPub status post · no Signal access</dd></div>
+      <div><dt>Cannot</dt><dd>Write to Signal · trigger pages of any kind · summarize freely · add new channels without manifest revision</dd></div>
+      <div><dt>Document</dt><dd><code>notification-service-design.md</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="component-card">
+    <div class="name">LLM proxy</div>
+    <div class="type service">SERVICE · NO LLM IN PATH · COGNITION CHOKEPOINT</div>
+    <p class="desc">Single entry point for every model request. Verifies the calling agent's signature and manifest version, validates declared tools against the manifest, validates MCP server URLs against the agent's allowlist, checks budget, forwards to the model provider, streams the response back, writes the audit log at end-of-stream, meters consumption. Stateless on the hot path; state lives in backing stores (manifest cache, budget store, audit log, kill-switch state).</p>
+    <dl>
+      <div><dt>Reasoning</dt><dd>None — deterministic validation and routing</dd></div>
+      <div><dt>Authority</dt><dd>Forward, reject · revoke cognition (kill switch is a budget set to zero)</dd></div>
+      <div><dt>Cannot</dt><dd>Modify requests · manipulate prompts · cache responses · retry transparently · operate without audit</dd></div>
+      <div><dt>Document</dt><dd><code>proxy-spec.md</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="component-card">
+    <div class="name">Witness</div>
+    <div class="type service">SERVICE · RULES-BASED · INTEGRITY CHECK</div>
+    <p class="desc">External observer. Cross-checks manifest hashes against Architect records, verifies harness binary hashes against allowed-builds list, monitors heartbeats, detects behavioral anomalies (rate, distribution, calibration drift). Issues signed quarantine commands when something is wrong. Deliberately small and rules-based — no LLM, because an LLM in the integrity path would inherit the prompt-injection surface the Witness exists to defend against.</p>
+    <dl>
+      <div><dt>Reasoning</dt><dd>None — rule evaluation against deployment thresholds</dd></div>
+      <div><dt>Authority</dt><dd>Quarantine any agent · alert through notification service</dd></div>
+      <div><dt>Cannot</dt><dd>Lift its own quarantines · reason about agent work content · execute against infrastructure</dd></div>
+      <div><dt>Document</dt><dd><code>witness-spec.md</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="component-card">
+    <div class="name">Harness</div>
+    <div class="type substrate">SUBSTRATE · RUST BINARY · EVERY AGENT RUNS INSIDE</div>
+    <p class="desc">The single Rust binary that every agent runs inside. Owns the p2panda identity, owns the model client (talks only to the proxy), owns the tool execution boundary (holds DB and Prometheus connections, validates every tool call against the manifest, executes typed operations). The state machine is a Rust enum — illegal transitions are compile errors. Reproducible builds, signed binaries, the build hash verified by the Witness. The trust boundary that underwrites every other component's claims about capability scoping.</p>
+    <dl>
+      <div><dt>Role</dt><dd>Identity, manifest enforcement, tool execution, mesh I/O, model client, state machine</dd></div>
+      <div><dt>Type system</dt><dd>Manifest variants ↔ tool registry ↔ proxy authorization — same enum across all three layers</dd></div>
+      <div><dt>Same binary</dt><dd>pg-prod, mon, future agents — all run the same harness build, differentiated by manifest and prompt</dd></div>
+      <div><dt>Document</dt><dd><code>harness-spec.md</code></dd></div>
+    </dl>
+  </div>
+
+</div>
+
+<!-- SECTION: COMPONENTS -->
+
+<h2>Interaction flows</h2>
+
+<div class="intro-grid">
+  <div class="label">Two scenarios</div>
+  <div>
+    <p>Kjarr operates in two modes that differ in posture and approval discipline. <em>Pre-emption</em> is the primary mode and the source of most of Kjarr's value: <code>mon</code> notices a trend below SLO, a domain agent forms a hypothesis, the Architect approves under a strict envelope, an intervention runs, the trend reverses, no page fires. <em>Post-page assistance</em> is the fallback: the team's existing AlertManager has already paged the on-call via Signal, Kjarr arrives in parallel with the engineer, attempts a remediation, comments on the existing Matrix incident thread with what it tried.</p>
+    <p>Both flows share the same components and the same trust posture. What differs is the approval envelope (stricter pre-page), the visibility surface (Zulip-only pre-page, Matrix-comments-plus-Zulip post-page), and the failure consequence (a wrong pre-page intervention can cause a page; a wrong post-page hypothesis just rules out a lead).</p>
+  </div>
+</div>
+
+<h3>Flow A · Pre-emption (1:47 AM)</h3>
+
+<p><code>mon</code> sees checkout p99 trending toward SLO ceiling but well below page threshold. <code>pg-prod</code> picks up the brewing event, finds stale planner statistics, proposes ANALYZE. Architect approves under the pre-page envelope's stoppable window. ANALYZE runs, plan flips to index scan, trend reverses. Zulip-only notification (with a celebratory cross-post to the Mastodon broadcast feed at closure). No page fires. The on-call engineer reads the convoy summary in the morning over coffee.</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 1100 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="preempt-title">
+<title id="preempt-title">Pre-emption interaction flow</title>
+<defs>
+  <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#2A2620"/>
+  </marker>
+  <marker id="arr2-copper" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#B85A2C"/>
+  </marker>
+  <marker id="arr2-moss" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#4A6850"/>
+  </marker>
+</defs>
+<style>
+  .lane-head { font-family: 'IBM Plex Mono', monospace; font-size: 12px; fill: #2A2620; font-weight: 500; }
+  .lane-sub { font-family: 'IBM Plex Mono', monospace; font-size: 9px; fill: #7A6F5F; letter-spacing: 0.5px; text-transform: uppercase; }
+  .lane-line { stroke: #C9C0AB; stroke-width: 0.5; stroke-dasharray: 1 3; }
+  .ts { font-family: 'IBM Plex Mono', monospace; font-size: 10px; fill: #7A6F5F; }
+  .ev-label { font-family: 'Newsreader', serif; font-size: 12px; fill: #2A2620; font-style: italic; }
+  .ev-tag { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; fill: #4A4338; }
+  .ev-line { stroke: #2A2620; stroke-width: 0.7; fill: none; }
+  .ev-line-copper { stroke: #B85A2C; stroke-width: 0.7; fill: none; stroke-dasharray: 4 2; }
+  .ev-line-moss { stroke: #4A6850; stroke-width: 0.7; fill: none; }
+  .lane-block { fill: #FAF7F0; stroke: #C9C0AB; stroke-width: 0.5; }
+  .approval-region { fill: #F2EDDF; stroke: #4A6850; stroke-width: 0.4; stroke-dasharray: 3 2; }
+</style>
+
+<rect x="50" y="20" width="120" height="40" class="lane-block"/>
+<text x="110" y="38" class="lane-head" text-anchor="middle">mon</text>
+<text x="110" y="52" class="lane-sub" text-anchor="middle">OBSERVER</text>
+<rect x="195" y="20" width="120" height="40" class="lane-block"/>
+<text x="255" y="38" class="lane-head" text-anchor="middle">pg-prod</text>
+<text x="255" y="52" class="lane-sub" text-anchor="middle">OPERATOR</text>
+<rect x="340" y="20" width="120" height="40" class="lane-block"/>
+<text x="400" y="38" class="lane-head" text-anchor="middle">Architect</text>
+<text x="400" y="52" class="lane-sub" text-anchor="middle">COORDINATOR</text>
+<rect x="485" y="20" width="120" height="40" class="lane-block"/>
+<text x="545" y="38" class="lane-head" text-anchor="middle">Proxy</text>
+<text x="545" y="52" class="lane-sub" text-anchor="middle">COGNITION</text>
+<rect x="630" y="20" width="120" height="40" class="lane-block"/>
+<text x="690" y="38" class="lane-head" text-anchor="middle">Refinery</text>
+<text x="690" y="52" class="lane-sub" text-anchor="middle">LEASES</text>
+<rect x="775" y="20" width="120" height="40" class="lane-block"/>
+<text x="835" y="38" class="lane-head" text-anchor="middle">Notif. svc</text>
+<text x="835" y="52" class="lane-sub" text-anchor="middle">CHANNELS</text>
+<rect x="920" y="20" width="130" height="40" class="lane-block"/>
+<text x="985" y="38" class="lane-head" text-anchor="middle">Zulip</text>
+<text x="985" y="52" class="lane-sub" text-anchor="middle">#convoys</text>
+
+<line x1="110" y1="60" x2="110" y2="700" class="lane-line"/>
+<line x1="255" y1="60" x2="255" y2="700" class="lane-line"/>
+<line x1="400" y1="60" x2="400" y2="700" class="lane-line"/>
+<line x1="545" y1="60" x2="545" y2="700" class="lane-line"/>
+<line x1="690" y1="60" x2="690" y2="700" class="lane-line"/>
+<line x1="835" y1="60" x2="835" y2="700" class="lane-line"/>
+<line x1="985" y1="60" x2="985" y2="700" class="lane-line"/>
+
+<text x="40" y="100" class="ts" text-anchor="end">01:47:12</text>
+<rect x="80" y="92" width="60" height="14" fill="#FAF7F0" stroke="#7A6F5F" stroke-width="0.5"/>
+<text x="110" y="103" class="ev-tag" text-anchor="middle">self-watch</text>
+
+<text x="40" y="135" class="ts" text-anchor="end">01:47:28</text>
+<line x1="110" y1="130" x2="255" y2="130" class="ev-line" marker-end="url(#arr2)"/>
+<text x="180" y="123" class="ev-tag" text-anchor="middle">anomaly_brewing</text>
+<text x="180" y="146" class="ev-label" text-anchor="middle">checkout p99 trending toward SLO</text>
+
+<text x="40" y="180" class="ts" text-anchor="end">01:47:30</text>
+<rect x="225" y="172" width="60" height="14" fill="#FAF7F0" stroke="#7A6F5F" stroke-width="0.5"/>
+<text x="255" y="183" class="ev-tag" text-anchor="middle">investigate</text>
+
+<line x1="255" y1="195" x2="545" y2="195" class="ev-line-copper" marker-end="url(#arr2-copper)" marker-start="url(#arr2-copper)"/>
+<text x="400" y="207" class="ev-tag" text-anchor="middle" fill="#B85A2C">model invocations · audited · budgeted</text>
+
+<text x="40" y="240" class="ts" text-anchor="end">01:48:02</text>
+<line x1="255" y1="235" x2="400" y2="235" class="ev-line" marker-end="url(#arr2)"/>
+<text x="328" y="228" class="ev-tag" text-anchor="middle">hypothesis_proposed</text>
+<text x="328" y="251" class="ev-label" text-anchor="middle">stale stats · ANALYZE · 0.86</text>
+
+<text x="40" y="282" class="ts" text-anchor="end">01:48:04</text>
+<rect x="370" y="274" width="60" height="14" fill="#F2EDDF" stroke="#4A6850" stroke-width="0.5"/>
+<text x="400" y="285" class="ev-tag" text-anchor="middle">envelope</text>
+
+<text x="40" y="320" class="ts" text-anchor="end">01:48:06</text>
+<line x1="400" y1="315" x2="835" y2="315" class="ev-line" marker-end="url(#arr2)"/>
+<text x="618" y="308" class="ev-tag" text-anchor="middle">approval_pending · 90s window</text>
+<line x1="835" y1="335" x2="985" y2="335" class="ev-line" marker-end="url(#arr2)"/>
+<text x="910" y="328" class="ev-tag" text-anchor="middle">zulip post · stream #convoys</text>
+
+<rect x="350" y="345" width="100" height="50" class="approval-region"/>
+<text x="400" y="365" class="ev-tag" text-anchor="middle">no objection</text>
+<text x="400" y="378" class="ev-tag" text-anchor="middle">received in</text>
+<text x="400" y="391" class="ev-tag" text-anchor="middle">90 seconds</text>
+
+<text x="40" y="427" class="ts" text-anchor="end">01:49:36</text>
+<line x1="255" y1="425" x2="690" y2="425" class="ev-line-moss" marker-end="url(#arr2-moss)"/>
+<text x="475" y="418" class="ev-tag" text-anchor="middle" fill="#4A6850">request_lease(orders)</text>
+<line x1="690" y1="445" x2="255" y2="445" class="ev-line-moss" marker-end="url(#arr2-moss)"/>
+<text x="475" y="461" class="ev-tag" text-anchor="middle" fill="#4A6850">lease_granted · TTL 90s</text>
+
+<text x="40" y="490" class="ts" text-anchor="end">01:49:38</text>
+<rect x="225" y="482" width="60" height="14" fill="#FAF7F0" stroke="#2A2620" stroke-width="0.6"/>
+<text x="255" y="493" class="ev-tag" text-anchor="middle">ANALYZE</text>
+
+<text x="40" y="528" class="ts" text-anchor="end">01:50:31</text>
+<line x1="255" y1="525" x2="400" y2="525" class="ev-line" marker-end="url(#arr2)"/>
+<text x="328" y="518" class="ev-tag" text-anchor="middle">intervention_completed</text>
+
+<text x="40" y="565" class="ts" text-anchor="end">01:51:00</text>
+<line x1="110" y1="562" x2="400" y2="562" class="ev-line" marker-end="url(#arr2)"/>
+<text x="255" y="555" class="ev-tag" text-anchor="middle">hypothesis_confirmed</text>
+<text x="255" y="578" class="ev-label" text-anchor="middle">trend reversed · p99 back to baseline</text>
+
+<text x="40" y="615" class="ts" text-anchor="end">01:51:48</text>
+<line x1="400" y1="612" x2="835" y2="612" class="ev-line" marker-end="url(#arr2)"/>
+<text x="618" y="605" class="ev-tag" text-anchor="middle">convoy_closed · page_avoided=true</text>
+<line x1="835" y1="632" x2="985" y2="632" class="ev-line" marker-end="url(#arr2)"/>
+<text x="910" y="625" class="ev-tag" text-anchor="middle">zulip + mastodon</text>
+<text x="910" y="650" class="ev-label" text-anchor="middle">resolution + report link</text>
+
+<rect x="50" y="675" width="1000" height="20" fill="#F2EDDF" stroke="#4A6850" stroke-width="0.4"/>
+<text x="550" y="690" class="ev-label" text-anchor="middle" fill="#4A6850">Total convoy duration: 3 minutes 6 seconds · No Signal page · No human disruption</text>
+</svg>
+<figcaption>Flow A · pre-emption · solid arrows are mesh events · dashed orange is cognition through the proxy · green denotes lease coordination</figcaption>
+</figure>
+
+<!-- SECTION: FLOWS -->
+
+<h3>Flow B · Post-page assistance (3:14 AM)</h3>
+
+<p>AlertManager fires through the team's existing alerting; the alert lands in a Matrix #incidents room and the on-call engineer is paged via Signal through the team's own AlertManager → signal-cli pipeline. Kjarr arrives in parallel — <code>mon</code> sees the SLO violation, <code>pg-prod</code> investigates, the Architect approves under the post-page envelope (more permissive, no stoppable window for trivial reversible operations), the intervention runs. <code>mon</code> confirms recovery. Kjarr posts a comment on the existing Matrix incident thread with what it tried. The engineer wakes up to a partially-investigated problem with the answer attached — or, if Kjarr was wrong, to a ruled-out hypothesis and a starting point. <em>Kjarr never writes to Signal</em> — it cannot fire a page even if it wanted to.</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 1100 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="postpage-title">
+<title id="postpage-title">Post-page assistance flow</title>
+<defs>
+  <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#2A2620"/>
+  </marker>
+  <marker id="arr3-copper" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#B85A2C"/>
+  </marker>
+  <marker id="arr3-warning" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#9C6A1F"/>
+  </marker>
+</defs>
+<style>
+  .lane-head { font-family: 'IBM Plex Mono', monospace; font-size: 12px; fill: #2A2620; font-weight: 500; }
+  .lane-sub { font-family: 'IBM Plex Mono', monospace; font-size: 9px; fill: #7A6F5F; letter-spacing: 0.5px; text-transform: uppercase; }
+  .lane-line { stroke: #C9C0AB; stroke-width: 0.5; stroke-dasharray: 1 3; }
+  .ts { font-family: 'IBM Plex Mono', monospace; font-size: 10px; fill: #7A6F5F; }
+  .ev-label { font-family: 'Newsreader', serif; font-size: 12px; fill: #2A2620; font-style: italic; }
+  .ev-tag { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; fill: #4A4338; }
+  .ev-line { stroke: #2A2620; stroke-width: 0.7; fill: none; }
+  .ev-line-warn { stroke: #9C6A1F; stroke-width: 0.9; fill: none; }
+  .ev-line-copper { stroke: #B85A2C; stroke-width: 0.7; fill: none; stroke-dasharray: 4 2; }
+  .lane-block { fill: #FAF7F0; stroke: #C9C0AB; stroke-width: 0.5; }
+  .lane-block-warn { fill: #FAF7F0; stroke: #9C6A1F; stroke-width: 0.8; }
+</style>
+
+<rect x="50" y="20" width="120" height="40" class="lane-block-warn"/>
+<text x="110" y="38" class="lane-head" text-anchor="middle">AlertManager</text>
+<text x="110" y="52" class="lane-sub" text-anchor="middle">+ SIGNAL · UNCHANGED</text>
+<rect x="195" y="20" width="120" height="40" class="lane-block"/>
+<text x="255" y="38" class="lane-head" text-anchor="middle">mon + pg-prod</text>
+<text x="255" y="52" class="lane-sub" text-anchor="middle">PARALLEL</text>
+<rect x="340" y="20" width="120" height="40" class="lane-block"/>
+<text x="400" y="38" class="lane-head" text-anchor="middle">Architect</text>
+<text x="400" y="52" class="lane-sub" text-anchor="middle">COORDINATOR</text>
+<rect x="485" y="20" width="120" height="40" class="lane-block"/>
+<text x="545" y="38" class="lane-head" text-anchor="middle">Matrix</text>
+<text x="545" y="52" class="lane-sub" text-anchor="middle">#incidents</text>
+<rect x="630" y="20" width="120" height="40" class="lane-block"/>
+<text x="690" y="38" class="lane-head" text-anchor="middle">Notif. svc</text>
+<text x="690" y="52" class="lane-sub" text-anchor="middle">COMMENT-ONLY</text>
+<rect x="775" y="20" width="120" height="40" class="lane-block"/>
+<text x="835" y="38" class="lane-head" text-anchor="middle">Zulip</text>
+<text x="835" y="52" class="lane-sub" text-anchor="middle">#convoys</text>
+<rect x="920" y="20" width="130" height="40" class="lane-block-warn"/>
+<text x="985" y="38" class="lane-head" text-anchor="middle">On-call</text>
+<text x="985" y="52" class="lane-sub" text-anchor="middle">SRE</text>
+
+<line x1="110" y1="60" x2="110" y2="700" class="lane-line"/>
+<line x1="255" y1="60" x2="255" y2="700" class="lane-line"/>
+<line x1="400" y1="60" x2="400" y2="700" class="lane-line"/>
+<line x1="545" y1="60" x2="545" y2="700" class="lane-line"/>
+<line x1="690" y1="60" x2="690" y2="700" class="lane-line"/>
+<line x1="835" y1="60" x2="835" y2="700" class="lane-line"/>
+<line x1="985" y1="60" x2="985" y2="700" class="lane-line"/>
+
+<text x="40" y="100" class="ts" text-anchor="end">03:14:08</text>
+<line x1="110" y1="98" x2="545" y2="98" class="ev-line-warn" marker-end="url(#arr3-warning)"/>
+<text x="328" y="91" class="ev-tag" text-anchor="middle" fill="#9C6A1F">SLO violation · alert lands in #incidents</text>
+
+<text x="40" y="130" class="ts" text-anchor="end">03:14:14</text>
+<line x1="110" y1="128" x2="985" y2="128" class="ev-line-warn" marker-end="url(#arr3-warning)"/>
+<text x="547" y="121" class="ev-tag" text-anchor="middle" fill="#9C6A1F">Signal page · phone · sound · team's existing pipeline, not Kjarr</text>
+
+<text x="40" y="170" class="ts" text-anchor="end">03:14:24</text>
+<rect x="225" y="162" width="60" height="14" fill="#FAF7F0" stroke="#2A2620" stroke-width="0.5"/>
+<text x="255" y="173" class="ev-tag" text-anchor="middle">anomaly_observed</text>
+
+<text x="345" y="195" class="ev-label" text-anchor="start" fill="#7A6F5F">Kjarr arrives in parallel,</text>
+<text x="345" y="210" class="ev-label" text-anchor="start" fill="#7A6F5F">does not own the paging path</text>
+
+<line x1="255" y1="240" x2="400" y2="240" class="ev-line-copper" marker-end="url(#arr3-copper)" marker-start="url(#arr3-copper)"/>
+<text x="328" y="232" class="ev-tag" text-anchor="middle" fill="#B85A2C">cognition · audited</text>
+
+<text x="40" y="280" class="ts" text-anchor="end">03:14:51</text>
+<line x1="255" y1="278" x2="400" y2="278" class="ev-line" marker-end="url(#arr3)"/>
+<text x="328" y="271" class="ev-tag" text-anchor="middle">hypothesis_proposed</text>
+<text x="328" y="294" class="ev-label" text-anchor="middle">stale stats · 0.86</text>
+
+<text x="40" y="328" class="ts" text-anchor="end">03:14:52</text>
+<rect x="370" y="320" width="60" height="14" fill="#F2EDDF" stroke="#2A2620" stroke-width="0.4"/>
+<text x="400" y="331" class="ev-tag" text-anchor="middle">auto-approve</text>
+
+<text x="40" y="370" class="ts" text-anchor="end">03:15:02</text>
+<line x1="400" y1="368" x2="690" y2="368" class="ev-line" marker-end="url(#arr3)"/>
+<text x="545" y="361" class="ev-tag" text-anchor="middle">convoy_started · post-page</text>
+<line x1="690" y1="388" x2="545" y2="388" class="ev-line" marker-end="url(#arr3)"/>
+<text x="618" y="381" class="ev-tag" text-anchor="middle">matrix message</text>
+<text x="618" y="404" class="ev-label" text-anchor="middle" fill="#7A6F5F">"Kjarr investigating, hypothesis: stale stats..."</text>
+
+<line x1="690" y1="430" x2="835" y2="430" class="ev-line" marker-end="url(#arr3)"/>
+<text x="765" y="423" class="ev-tag" text-anchor="middle">zulip post</text>
+
+<text x="40" y="475" class="ts" text-anchor="end">03:15:08</text>
+<rect x="225" y="467" width="60" height="14" fill="#FAF7F0" stroke="#2A2620" stroke-width="0.6"/>
+<text x="255" y="478" class="ev-tag" text-anchor="middle">ANALYZE</text>
+
+<text x="40" y="530" class="ts" text-anchor="end">03:16:30</text>
+<line x1="255" y1="525" x2="400" y2="525" class="ev-line" marker-end="url(#arr3)"/>
+<text x="328" y="518" class="ev-tag" text-anchor="middle">hypothesis_confirmed</text>
+<text x="328" y="541" class="ev-label" text-anchor="middle">trend reversed</text>
+
+<text x="40" y="580" class="ts" text-anchor="end">03:17:14</text>
+<line x1="400" y1="578" x2="690" y2="578" class="ev-line" marker-end="url(#arr3)"/>
+<text x="545" y="571" class="ev-tag" text-anchor="middle">convoy_closed · resolved</text>
+<line x1="690" y1="600" x2="545" y2="600" class="ev-line" marker-end="url(#arr3)"/>
+<text x="618" y="593" class="ev-tag" text-anchor="middle">matrix message</text>
+<text x="618" y="616" class="ev-label" text-anchor="middle" fill="#7A6F5F">"resolved; engineer can ack &amp; close"</text>
+
+<text x="40" y="655" class="ts" text-anchor="end">03:18+</text>
+<rect x="950" y="647" width="70" height="14" fill="#F2EDDF" stroke="#9C6A1F" stroke-width="0.6"/>
+<text x="985" y="658" class="ev-tag" text-anchor="middle" fill="#9C6A1F">arrives</text>
+
+<rect x="50" y="680" width="1000" height="22" fill="#F2EDDF" stroke="#9C6A1F" stroke-width="0.4"/>
+<text x="550" y="696" class="ev-label" text-anchor="middle" fill="#9C6A1F">Engineer wakes to a Matrix #incidents thread with full Kjarr investigation already attached</text>
+</svg>
+<figcaption>Flow B · post-page · the warning-orange path is the team's existing alerting (AlertManager fires alert into Matrix and pages on-call via Signal — both untouched) · Kjarr operates in parallel with comment-only authority on the existing incident</figcaption>
+</figure>
+
+<!-- SECTION: TRUST BOUNDARIES -->
+
+<h2>Trust boundaries</h2>
+
+<div class="intro-grid">
+  <div class="label">Defense in depth</div>
+  <div>
+    <p>Five enforcement layers, each independent, each capable of catching what the others miss. The harness's type system prevents the agent's reasoning from invoking unauthorized tools at the language level. The proxy validates the same constraints at the network level. The Witness cross-checks both at the behavioral level. The mesh's group-membership cryptography enforces who can publish what at the substrate level. The container's egress firewall enforces network-reachability at the OS level.</p>
+    <p>A single layer can fail and the system's security properties hold. Two layers failing simultaneously requires correlated compromise, which dramatically raises the attacker's bar. The intent is not to prevent every attack but to make any successful attack expensive enough that the operational cost of the attempt exceeds the value of the target.</p>
+  </div>
+</div>
+
+<figure class="diagram">
+<svg viewBox="0 0 1100 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="trust-title">
+<title id="trust-title">Trust boundaries</title>
+<style>
+  .b-fill { fill: #F2EDDF; }
+  .b-stroke { fill: none; stroke: #2A2620; }
+  .b-label { font-family: 'IBM Plex Mono', monospace; font-size: 11px; fill: #2A2620; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; }
+  .b-detail { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; fill: #4A4338; }
+  .core { font-family: 'Newsreader', serif; font-size: 13px; fill: #B85A2C; font-style: italic; font-weight: 500; }
+</style>
+
+<rect x="50" y="50" width="1000" height="450" class="b-fill" fill-opacity="0.2"/>
+<rect x="50" y="50" width="1000" height="450" class="b-stroke" stroke-width="0.6"/>
+<text x="70" y="76" class="b-label">5 · Container egress firewall · OS network policy</text>
+<text x="70" y="94" class="b-detail">Allow: application port · proxy endpoint · mesh peers · Deny: everything else</text>
+
+<rect x="100" y="120" width="900" height="360" class="b-fill" fill-opacity="0.3"/>
+<rect x="100" y="120" width="900" height="360" class="b-stroke" stroke-width="0.6"/>
+<text x="120" y="146" class="b-label">4 · p2panda group membership · cryptographic publish/subscribe authorization</text>
+<text x="120" y="164" class="b-detail">Each topic has a defined subscriber/publisher set · membership signed by Architect · revocable</text>
+
+<rect x="150" y="190" width="800" height="270" class="b-fill" fill-opacity="0.4"/>
+<rect x="150" y="190" width="800" height="270" class="b-stroke" stroke-width="0.6"/>
+<text x="170" y="216" class="b-label">3 · Witness · external integrity check</text>
+<text x="170" y="234" class="b-detail">Manifest hash · binary hash · heartbeat · rate &amp; distribution anomalies · MCP violations · drift</text>
+
+<rect x="200" y="260" width="700" height="180" class="b-fill" fill-opacity="0.5"/>
+<rect x="200" y="260" width="700" height="180" class="b-stroke" stroke-width="0.6"/>
+<text x="220" y="286" class="b-label">2 · LLM proxy · request-time capability validation</text>
+<text x="220" y="304" class="b-detail">Signature · manifest version · tool declarations · MCP allowlist · model selection · budget · kill switch</text>
+
+<rect x="260" y="330" width="580" height="90" class="b-fill" fill-opacity="0.6"/>
+<rect x="260" y="330" width="580" height="90" class="b-stroke" stroke-width="0.7"/>
+<text x="280" y="356" class="b-label">1 · Harness type system · compile-time enforcement</text>
+<text x="280" y="374" class="b-detail">Tool registry from manifest · typed argument validation · state machine as enum · idempotency tokens</text>
+
+<rect x="380" y="385" width="340" height="30" fill="#FAF7F0" stroke="#B85A2C" stroke-width="1"/>
+<text x="550" y="404" class="core" text-anchor="middle">Agent reasoning · assumed potentially compromised</text>
+</svg>
+<figcaption>Five enforcement layers · the agent's reasoning is the assumed-hostile core · each outer layer is an independent check on what the inner layers permit</figcaption>
+</figure>
+
+<!-- SECTION: NOTIFICATIONS -->
+
+<h2>Where humans are notified</h2>
+
+<div class="intro-grid">
+  <div class="label">Notification surface</div>
+  <div>
+    <p>Humans interact with Kjarr through four open-protocol channels, each chosen for a specific tier and a specific role. <strong>Zulip</strong> for the running team narrative — its stream-and-topic model fits SRE workflows better than flat threading, and each convoy gets its own topic. <strong>Matrix</strong> for incident commentary — the team's existing alert pipeline lands in a Matrix #incidents room, and Kjarr has comment permission on those threads (the role PagerDuty plays in enterprise deployments). <strong>ActivityPub</strong> for casual broadcast — page-avoided summaries, morning digests, the running tally of what Kjarr is doing, all federated and followable. <strong>Signal</strong> for actual paging — but operated by the team's existing AlertManager → signal-cli pipeline, <em>not</em> by Kjarr. Kjarr has no write access to Signal at all.</p>
+    <p>This separation is the most important property in the entire notification surface: the team's paging mechanism (Signal, in this deployment) is reachable only by the team's existing alerting, never by Kjarr. If the team wants Kjarr-internal urgent events to escalate to Signal, AlertManager watches Kjarr's mesh events and fires its own alerts when thresholds are exceeded. AlertManager remains the single source of paging.</p>
+    <p>The escalation discipline matters: <em>FYI</em> events are background information the team reads at their convenience. <em>Attention</em> events surface in Zulip with light salience — a thread mention, not a page. <em>Urgent</em> events are when Kjarr has detected something that should make a human stop what they're doing — a Witness quarantine for serious misbehavior, an MCP allowlist violation, a manifest hash mismatch. These are loud Zulip with @stream mentions, never Signal pages.</p>
+  </div>
+</div>
+
+<figure class="diagram">
+<svg viewBox="0 0 1100 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="notify-title">
+<title id="notify-title">Human notification map</title>
+<defs>
+  <marker id="arrN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#4A6850"/>
+  </marker>
+  <marker id="arrN-attn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#B85A2C"/>
+  </marker>
+  <marker id="arrN-urgent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 L9 5 L0 10 z" fill="#9C6A1F"/>
+  </marker>
+</defs>
+<style>
+  .h-source { fill: #FAF7F0; stroke: #2A2620; stroke-width: 0.6; }
+  .h-channel { fill: #F2EDDF; stroke: #2A2620; stroke-width: 0.7; }
+  .h-channel-warn { fill: #FAF7F0; stroke: #9C6A1F; stroke-width: 0.8; }
+  .h-channel-noaccess { fill: #FAF7F0; stroke: #4A4338; stroke-width: 0.5; stroke-dasharray: 4 3; }
+  .h-source-label { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; fill: #2A2620; font-weight: 500; }
+  .h-channel-label { font-family: 'IBM Plex Mono', monospace; font-size: 13px; fill: #2A2620; font-weight: 500; }
+  .h-detail { font-family: 'Newsreader', serif; font-size: 11px; fill: #4A4338; font-style: italic; }
+  .h-detail-warn { font-family: 'Newsreader', serif; font-size: 11px; fill: #9C6A1F; font-style: italic; }
+  .h-tag { font-family: 'IBM Plex Mono', monospace; font-size: 9px; fill: #7A6F5F; letter-spacing: 0.5px; text-transform: uppercase; }
+  .urg-fyi { stroke: #4A6850; stroke-width: 0.7; fill: none; }
+  .urg-attn { stroke: #B85A2C; stroke-width: 0.9; fill: none; }
+  .urg-urgent { stroke: #9C6A1F; stroke-width: 1.2; fill: none; }
+  .no-access { stroke: #4A4338; stroke-width: 0.5; fill: none; stroke-dasharray: 4 3; }
+</style>
+
+<text x="60" y="40" class="h-tag">EVENTS</text>
+<rect x="40" y="60" width="240" height="38" class="h-source"/>
+<text x="50" y="84" class="h-source-label">convoy_closed · pre-empt OK</text>
+<rect x="40" y="108" width="240" height="38" class="h-source"/>
+<text x="50" y="132" class="h-source-label">convoy_summary · morning report</text>
+<rect x="40" y="156" width="240" height="38" class="h-source"/>
+<text x="50" y="180" class="h-source-label">approval_pending · 90s window</text>
+<rect x="40" y="204" width="240" height="38" class="h-source"/>
+<text x="50" y="228" class="h-source-label">convoy_started · post-page</text>
+<rect x="40" y="252" width="240" height="38" class="h-source"/>
+<text x="50" y="276" class="h-source-label">convoy_escalated · falsified</text>
+<rect x="40" y="300" width="240" height="38" class="h-source"/>
+<text x="50" y="324" class="h-source-label">witness_quarantine · agent</text>
+<rect x="40" y="348" width="240" height="38" class="h-source"/>
+<text x="50" y="372" class="h-source-label">mcp_violation · proxy</text>
+<rect x="40" y="396" width="240" height="38" class="h-source"/>
+<text x="50" y="420" class="h-source-label">manifest_mismatch · witness</text>
+
+<text x="980" y="40" class="h-tag" text-anchor="end">CHANNELS</text>
+
+<rect x="730" y="60" width="320" height="62" class="h-channel"/>
+<text x="890" y="84" class="h-channel-label" text-anchor="middle">Mastodon · ActivityPub</text>
+<text x="890" y="102" class="h-detail" text-anchor="middle">followable broadcast, page-avoided summaries</text>
+<text x="890" y="116" class="h-tag" text-anchor="middle">URGENCY · CASUAL · PUBLIC OR FOLLOWER-LOCKED</text>
+
+<rect x="730" y="142" width="320" height="62" class="h-channel"/>
+<text x="890" y="166" class="h-channel-label" text-anchor="middle">Zulip · #convoys (FYI)</text>
+<text x="890" y="184" class="h-detail" text-anchor="middle">running narrative, topic-per-convoy, read at leisure</text>
+<text x="890" y="198" class="h-tag" text-anchor="middle">URGENCY · BACKGROUND</text>
+
+<rect x="730" y="224" width="320" height="62" class="h-channel"/>
+<text x="890" y="248" class="h-channel-label" text-anchor="middle">Zulip · #convoys (attention)</text>
+<text x="890" y="266" class="h-detail" text-anchor="middle">approval window, escalation, thread mention</text>
+<text x="890" y="280" class="h-tag" text-anchor="middle">URGENCY · ATTENTION</text>
+
+<rect x="730" y="306" width="320" height="62" class="h-channel-warn"/>
+<text x="890" y="330" class="h-channel-label" text-anchor="middle">Matrix · #incidents</text>
+<text x="890" y="348" class="h-detail-warn" text-anchor="middle">comment on existing incident threads only</text>
+<text x="890" y="362" class="h-tag" text-anchor="middle">POST-PAGE · COMMENT-ONLY</text>
+
+<rect x="730" y="388" width="320" height="62" class="h-channel-warn"/>
+<text x="890" y="412" class="h-channel-label" text-anchor="middle">Zulip · #convoys (URGENT)</text>
+<text x="890" y="430" class="h-detail-warn" text-anchor="middle">@stream mention, integrity violations</text>
+<text x="890" y="444" class="h-tag" text-anchor="middle">URGENCY · STOP-WHAT-YOU-ARE-DOING</text>
+
+<rect x="730" y="470" width="320" height="62" class="h-channel-noaccess"/>
+<text x="890" y="494" class="h-channel-label" text-anchor="middle" fill="#4A4338">Signal · pager (NO KJARR ACCESS)</text>
+<text x="890" y="512" class="h-detail" text-anchor="middle" fill="#7A6F5F">team's AlertManager → signal-cli pipeline</text>
+<text x="890" y="526" class="h-tag" text-anchor="middle">PAGING · NEVER WRITTEN BY KJARR</text>
+
+<!-- Routing lines: convoy_closed pre-empt OK → Mastodon + Zulip FYI -->
+<line x1="280" y1="79" x2="730" y2="90" class="urg-fyi" marker-end="url(#arrN)"/>
+<line x1="280" y1="79" x2="730" y2="170" class="urg-fyi" marker-end="url(#arrN)"/>
+<!-- convoy_summary → Mastodon + Zulip FYI -->
+<line x1="280" y1="127" x2="730" y2="95" class="urg-fyi" marker-end="url(#arrN)"/>
+<line x1="280" y1="127" x2="730" y2="175" class="urg-fyi" marker-end="url(#arrN)"/>
+<!-- approval_pending → Zulip Attention -->
+<line x1="280" y1="175" x2="730" y2="252" class="urg-attn" marker-end="url(#arrN-attn)"/>
+<!-- convoy_started post-page → Matrix + Zulip Attention -->
+<line x1="280" y1="223" x2="730" y2="332" class="urg-attn" marker-end="url(#arrN-attn)"/>
+<line x1="280" y1="223" x2="730" y2="257" class="urg-attn" marker-end="url(#arrN-attn)"/>
+<!-- convoy_escalated → Matrix + Zulip Attention -->
+<line x1="280" y1="271" x2="730" y2="337" class="urg-attn" marker-end="url(#arrN-attn)"/>
+<line x1="280" y1="271" x2="730" y2="262" class="urg-attn" marker-end="url(#arrN-attn)"/>
+<!-- witness_quarantine → Zulip URGENT -->
+<line x1="280" y1="319" x2="730" y2="414" class="urg-urgent" marker-end="url(#arrN-urgent)"/>
+<!-- mcp_violation → Zulip URGENT -->
+<line x1="280" y1="367" x2="730" y2="419" class="urg-urgent" marker-end="url(#arrN-urgent)"/>
+<!-- manifest_mismatch → Zulip URGENT -->
+<line x1="280" y1="415" x2="730" y2="424" class="urg-urgent" marker-end="url(#arrN-urgent)"/>
+<!-- No arrows to Signal — Kjarr cannot write -->
+<text x="500" y="497" class="h-tag" text-anchor="middle" fill="#4A4338">↛ no path from any Kjarr event reaches Signal</text>
+
+<!-- Human at bottom -->
+<rect x="450" y="540" width="200" height="32" fill="#F2EDDF" stroke="#2A2620" stroke-width="0.7"/>
+<text x="550" y="560" class="h-channel-label" text-anchor="middle">On-call engineer</text>
+<line x1="890" y1="450" x2="650" y2="555" class="no-access" stroke="#7A6F5F"/>
+<line x1="890" y1="368" x2="650" y2="555" class="no-access" stroke="#7A6F5F"/>
+<line x1="890" y1="286" x2="550" y2="540" class="no-access" stroke="#7A6F5F"/>
+<line x1="890" y1="204" x2="450" y2="555" class="no-access" stroke="#7A6F5F"/>
+<line x1="890" y1="122" x2="450" y2="540" class="no-access" stroke="#7A6F5F"/>
+<line x1="890" y1="532" x2="650" y2="555" class="urg-urgent"/>
+</svg>
+<figcaption>Human notification map · green = FYI · copper = attention · orange = urgent · all paths converge on the on-call engineer · Signal (paging) reachable only via the team's AlertManager pipeline, never by Kjarr</figcaption>
+</figure>
+
+<table class="notify">
+<caption>Notification triggers and routing</caption>
+<thead>
+<tr><th>Event</th><th>Channel(s)</th><th>Urgency</th><th>What the human sees</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td>convoy_closed (pre-empt)</td>
+  <td>Zulip + Mastodon</td>
+  <td><span class="urgency fyi">FYI</span></td>
+  <td>"Convoy bd-c41 resolved. Page avoided. Full report: <em>link</em>." Mastodon followers see the same as a federated post.</td>
+</tr>
+<tr>
+  <td>convoy_summary</td>
+  <td>Zulip + Mastodon</td>
+  <td><span class="urgency fyi">FYI</span></td>
+  <td>Daily morning digest: night's convoys, pages avoided, anomalies investigated. Cross-posted to ActivityPub.</td>
+</tr>
+<tr>
+  <td>approval_pending</td>
+  <td>Zulip</td>
+  <td><span class="urgency attention">Attention</span></td>
+  <td>"Pre-emptive intervention proposed. Plan: ANALYZE orders. Proceeding in 90s unless ✋." Topic-threaded under the convoy.</td>
+</tr>
+<tr>
+  <td>convoy_started (post-page)</td>
+  <td>Matrix + Zulip</td>
+  <td><span class="urgency attention">Attention</span></td>
+  <td>Matrix #incidents thread gains a comment from Kjarr. Zulip topic for the convoy is created in parallel.</td>
+</tr>
+<tr>
+  <td>convoy_escalated</td>
+  <td>Matrix + Zulip</td>
+  <td><span class="urgency attention">Attention</span></td>
+  <td>"Hypothesis falsified, trend continuing. Page may fire shortly. Standing by." Matrix thread + Zulip topic.</td>
+</tr>
+<tr>
+  <td>witness_quarantine</td>
+  <td>Zulip (URGENT)</td>
+  <td><span class="urgency urgent">Urgent</span></td>
+  <td>"@stream — Kjarr quarantined <em>agent-id</em> for <em>reason</em>. Operator review needed." High-salience but not Signal.</td>
+</tr>
+<tr>
+  <td>mcp_violation</td>
+  <td>Zulip (URGENT)</td>
+  <td><span class="urgency urgent">Urgent</span></td>
+  <td>"@stream — agent declared an MCP server outside its allowlist. Quarantined. Likely compromise."</td>
+</tr>
+<tr>
+  <td>manifest_mismatch</td>
+  <td>Zulip (URGENT)</td>
+  <td><span class="urgency urgent">Urgent</span></td>
+  <td>"@stream — running manifest hash differs from Architect record. Quarantined."</td>
+</tr>
+<tr>
+  <td><em>any Kjarr event</em></td>
+  <td>Signal (paging)</td>
+  <td>—</td>
+  <td><em>Kjarr cannot write to Signal.</em> If the team wants Kjarr-internal events to escalate to Signal, AlertManager watches Kjarr's mesh events and fires its own alerts.</td>
+</tr>
+</tbody>
+</table>
+
+<p>One more property worth being explicit about: <strong>Kjarr never has write access to the paging channel.</strong> A compromised agent, a quarantined Witness, a manifest mismatch — these surface in Zulip with high urgency, but they cannot fire Signal pages. The Signal pipeline is reserved for production incidents the team's existing AlertManager fired; Kjarr's own integrity issues are an operational concern that surfaces in Zulip for whoever's reading, not whoever's holding the pager. This separation keeps the paging channel uncluttered with Kjarr-internal noise and protects Signal's integrity as the production-paging system of record. The choice of channels is a deployment decision — replace Zulip with Mattermost, Matrix with IRC, Mastodon with Pleroma, Signal with PagerDuty — but the structural rule does not change: <em>the team's paging channel is reachable only by the team's existing alerting</em>.</p>
+
+<p>The four-protocol mix in this reference deployment is also a flexibility demonstration. Kjarr's notification service speaks to whatever the team uses, with each channel under a tightly-scoped capability bound. Adding a new channel is a new template family and a new API client behind a new manifest entry — not a major surgery. The value of this composability is most visible in demos: nothing in the reference deployment requires a paid SaaS subscription, every protocol is open and self-hostable, and the team's existing tooling stays the team's existing tooling.</p>
+
+<footer class="colophon">
+  <div>Kjarr · Architecture overview</div>
+  <div>Companion specs: architect-design · pg-prod-design · mon-design · refinery-design · notification-service-design · harness-spec · proxy-spec · witness-spec</div>
+  <div>Set in Newsreader &amp; IBM Plex Mono</div>
+</footer>
+
+<!-- SECTION: COLOPHON -->
+
+</div>
+</body>
+</html>
